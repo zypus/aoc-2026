@@ -1,0 +1,7 @@
+tasks:
+  newDay:
+    action: !newday.createNewDay
+      projectRoot: ${project.rootDir}
+
+commands:
+  - newDay

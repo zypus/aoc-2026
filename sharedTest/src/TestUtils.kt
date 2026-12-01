@@ -1,0 +1,49 @@
+import java.io.BufferedReader
+import java.io.InputStream
+
+object TestUtils {
+
+    val example by lazy { readInput("example") }
+    val exampleExpectedPart1 by lazy { resourceReader("example_expected_part1") }
+    val exampleExpectedPart2 by lazy { resourceReader("example_expected_part2") }
+    val input by lazy { readInput("input") }
+
+    fun getExpected(part: Int): BufferedReader {
+        return resourceReader("example_expected_part$part")
+    }
+
+    fun resourceReader(name: String): BufferedReader {
+        return this::class.java.getResourceAsStream("/$name.txt")!!.bufferedReader()
+    }
+
+    fun readInput(name: String): List<String> {
+        return resourceReader(name).readLines()
+    }
+
+    fun <T> processInput(name: String, block: (input: Sequence<String>) -> T): T {
+        return resourceReader(name).useLines {
+            block(it)
+        }
+    }
+
+    fun check(actual: Int, expected: Int) {
+        if (actual != expected) {
+            throw RuntimeException("Expected $expected, got $actual")
+        }
+    }
+    fun check(actual: Long, expected: Long) {
+        if (actual != expected) {
+            throw RuntimeException("Expected $expected, got $actual")
+        }
+    }
+
+    fun runAocTest(part: Int, solution: (input: List<String>) -> Int?) {
+        val exampleAnswer = solution(example) ?: throw IllegalStateException("Not attempted part$part yet")
+        check(exampleAnswer, getExpected(part).readText().trim().toInt())
+        println("==========")
+        println("Part $part:")
+        println(solution(input))
+        println()
+    }
+
+}

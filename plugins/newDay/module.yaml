@@ -1,0 +1,4 @@
+product: jvm/amper-plugin
+
+dependencies:
+  - org.jsoup:jsoup:1.24.1

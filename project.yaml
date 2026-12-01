@@ -1,0 +1,8 @@
+modules:
+  - //plugins/newDay
+  - //shared
+  - //sharedTest
+  - days/*
+
+plugins: 
+  - //plugins/newDay
