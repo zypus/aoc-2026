@@ -91,11 +91,6 @@ fun prepareNewDay(
         } else {
             Files.writeString(copiedResources.resolve("example.txt"), puzzle.example)
         }
-        if (puzzle.expectedPart1 == null) {
-            messages += "The part-one example answer could not be identified unambiguously; enter it manually if known."
-        } else {
-            Files.writeString(copiedResources.resolve("example_expected_part1.txt"), puzzle.expectedPart1)
-        }
     } catch (error: Exception) {
         messages += "Failed to fetch the puzzle page (${describeFailure(error)}); example resources were left empty for manual completion."
     }
@@ -139,9 +134,8 @@ fun prepareNewDay(
     return messages
 }
 
-private data class PuzzleExample(val example: String?, val expectedPart1: String?)
+private data class PuzzleExample(val example: String?)
 
-private val answerPattern = Regex("""(?i)\b(?:the\s+)?answer\s+(?:is|would\s+be|will\s+be|:)\s*([0-9]+)\b""")
 private val SESSION_VALUE = Regex("[A-Za-z0-9_-]+")
 private val REQUIRED_TEMPLATE_RESOURCES = listOf(
     "example.txt",
@@ -152,14 +146,9 @@ private val REQUIRED_TEMPLATE_RESOURCES = listOf(
 
 private fun parsePuzzlePage(html: String): PuzzleExample {
     val firstArticle = Jsoup.parse(html).selectFirst("article.day-desc")
-        ?: return PuzzleExample(null, null)
+        ?: return PuzzleExample(null)
     val example = firstArticle.selectFirst("pre > code")?.wholeText()?.trim('\r', '\n')?.takeIf { it.isNotEmpty() }
-    val explanatoryText = firstArticle.clone().apply { select("pre").remove() }.text()
-    val answers = answerPattern.findAll(explanatoryText)
-        .map { it.groupValues[1] }
-        .distinct()
-        .toList()
-    return PuzzleExample(example, answers.singleOrNull())
+    return PuzzleExample(example)
 }
 
 private fun getPageContent(client: HttpClient, uri: URI, timeout: Duration): String =
