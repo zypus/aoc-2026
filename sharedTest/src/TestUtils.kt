@@ -3,7 +3,7 @@ import java.io.InputStream
 
 object TestUtils {
 
-    val example by lazy { readInput("example") }
+    val example by lazy { resourceReader("example").readText() }
     val exampleExpectedPart1 by lazy { resourceReader("example_expected_part1") }
     val exampleExpectedPart2 by lazy { resourceReader("example_expected_part2") }
     val input by lazy { readInput("input") }
@@ -37,9 +37,11 @@ object TestUtils {
         }
     }
 
-    fun runAocTest(part: Int, solution: (input: List<String>) -> Int?) {
-        val exampleAnswer = solution(example) ?: throw IllegalStateException("Not attempted part$part yet")
-        check(exampleAnswer, getExpected(part).readText().trim().toInt())
+    fun runAocTest(part: Int, examples: Map<String, Int>, solution: (input: List<String>) -> Int?) {
+        examples.forEach { (input, expected) ->
+            val actual = solution(input.lines()) ?: throw IllegalStateException("Not attempted part$part yet")
+            check(actual, expected)
+        }
         println("==========")
         println("Part $part:")
         println(solution(input))
