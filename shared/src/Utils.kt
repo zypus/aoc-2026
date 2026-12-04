@@ -1,3 +1,6 @@
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.util.PriorityQueue
@@ -406,4 +409,12 @@ fun leastCommonMultiple(a: Long, b: Long): Long {
     return allFactors.map {
         it.toDouble().pow(max(factorACounts.getOrDefault(it, 0), factorBCounts.getOrDefault(it, 0))).toLong()
     }.reduce { x, y -> x * y}
+}
+
+suspend fun <E,R> Collection<E>.mapParallel(transform: (E) -> R): List<R> = coroutineScope {
+    map { 
+        async {
+            transform(it)
+        }
+    }.awaitAll()
 }
