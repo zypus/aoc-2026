@@ -257,6 +257,15 @@ class Grid<T>(cells2D: List<List<T>>, val boundaryCondition: GridBoundaryConditi
     fun <R> mapRows(block: (row: List<T>) -> R) = cells.windowed(width, width).map(block)
     fun <R> mapRowsIndexed(block: (index: Int, row: List<T>) -> R) = cells.windowed(width, width).mapIndexed(block)
 
+    fun <R> mapEachCell(block: (pos: Vector2, cell: T) -> R) = cells.mapIndexed { index, cell ->
+        val pos = indexToPos(index)
+        block(pos, cell)
+    }
+
+    fun indexToPos(index: Int): Vector2 {
+        return Vector2(index % width, index / width)
+    }
+
     override val size: Int = width * height
 
     override fun isEmpty(): Boolean {

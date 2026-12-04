@@ -26,8 +26,11 @@ object TestUtils {
         }
     }
 
-    fun check(actual: Int, expected: Int) {
+    fun check(actual: Int, expected: Int, message: (() -> String)? = null) {
         if (actual != expected) {
+            if (message != null) {
+                println(message())
+            }
             throw RuntimeException("Expected $expected, got $actual")
         }
     }
@@ -40,7 +43,9 @@ object TestUtils {
     fun runAocTest(part: Int, examples: Map<String, Int>, solution: (input: List<String>) -> Int?) {
         examples.forEach { (input, expected) ->
             val actual = solution(input.lines()) ?: throw IllegalStateException("Not attempted part$part yet")
-            check(actual, expected)
+            check(actual, expected) {
+                input
+            }
         }
         println("==========")
         println("Part $part:")
