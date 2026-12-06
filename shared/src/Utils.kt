@@ -1,6 +1,10 @@
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import mapParallel
+import java.lang.Integer.min
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.util.PriorityQueue
@@ -62,6 +66,8 @@ operator fun Int.times(vector: Vector2) = Vector2(vector.x * this, vector.y * th
 fun Vector2.manhattanDistanceTo(other: Vector2) = abs(x - other.x) + abs(y - other.y)
 
 
+fun Vector2.toVector2D(): Vector2D = Vector2D(x.toDouble(), y.toDouble())
+
 data class Vector2L(val x: Long = 0L, val y: Long = 0L) {
 
     constructor(x: Number, y: Number) : this(x.toLong(), y.toLong())
@@ -107,6 +113,8 @@ operator fun Vector2D.minus(other: Vector2D) = Vector2D(x - other.x, y - other.y
 operator fun Vector2D.plus(other: Vector2D) = Vector2D(x + other.x, y + other.y)
 operator fun Vector2D.times(factor: Double) = Vector2D(x *factor, y * factor)
 operator fun Vector2D.div(divisor: Double) = Vector2D(x / divisor, y / divisor)
+
+operator fun Number.times(vector: Vector2D) = Vector2D(this.toDouble() * vector.x, this.toDouble() * vector.y)
 
 fun Vector2D.length() = sqrt(x * x + y * y)
 fun Vector2D.normalized() = Vector2D(x / length(), y / length())
@@ -417,4 +425,84 @@ suspend fun <E,R> Collection<E>.mapParallel(transform: (E) -> R): List<R> = coro
             transform(it)
         }
     }.awaitAll()
+}
+
+class Graph<T: Any>(
+    val adjacencyMap: Map<T, List<T>>
+) {
+    val nodes: List<T> get() = adjacencyMap.keys.toList()
+
+    fun getNeighbors(node: T): List<T> = adjacencyMap[node] ?: emptyList()
+
+    fun areNeighbors(a: T, b: T): Boolean {
+        return adjacencyMap[a]?.contains(b) ?: false
+    }
+}
+
+data class DijkstraResult<T: Any>(
+    val distances: MutableMap<T, Int>,
+    val previous: MutableMap<T, T?>
+)
+
+fun <T: Any> dijkstra(graph: Graph<T>, source: T): DijkstraResult<T> {
+    val dist = graph.nodes.associateWith { Int.MAX_VALUE }.toMutableMap()
+    val prev = graph.nodes.associateWith { null as T? }.toMutableMap()
+    val queue = PriorityQueue<T> { a, b -> dist[a]!!.compareTo(dist[b]!!) }
+    dist[source] = 0
+    queue.add(source)
+
+    while (queue.isNotEmpty()) {
+        val next = queue.remove()
+
+        for (neighbor in graph.getNeighbors(next)) {
+            val alt = dist[next]!! + 1
+            if (alt < dist[neighbor]!!) {
+                dist[neighbor] = alt
+                prev[neighbor] = next
+                queue.add(neighbor)
+            }
+        }
+    }
+
+    return DijkstraResult(dist, prev)
+}
+
+fun <T: Any> computeAllDistances(graph: Graph<T>): Map<Pair<T, T>, Int> {
+    return runBlocking(Dispatchers.Default) {
+        graph.nodes.mapParallel { source ->
+            val result = dijkstra(graph, source)
+            source to result.distances
+        }.flatMap { (source, distances) ->
+            distances.map { (target, distance) -> (source to target) to distance }
+        }.toMap()
+    }
+}
+
+fun <T: Any> floydWarschall(graph: Graph<T>): Map<Pair<T, T>, Int> {
+    val INF = Int.MAX_VALUE
+    val distances = graph.nodes.flatMap { source ->
+        graph.nodes.map { target ->
+            val dist = if (source == target) {
+                0
+            } else if (graph.areNeighbors(source, target)) {
+                1
+            }
+            else {
+                INF
+            }
+            (source to target) to dist
+        }
+    }.toMap().toMutableMap()
+
+    for (k in graph.nodes) {
+        for (i in graph.nodes) {
+            for (j in graph.nodes) {
+                if (distances[i to k] != INF && distances[k to j] != INF) {
+                    distances[i to j] = min(distances[i to j]!!, distances[i to k]!! + distances[k to j]!!)
+                }
+            }
+        }
+    }
+
+    return distances
 }
