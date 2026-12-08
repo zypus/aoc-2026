@@ -68,6 +68,8 @@ fun Vector2.manhattanDistanceTo(other: Vector2) = abs(x - other.x) + abs(y - oth
 
 fun Vector2.toVector2D(): Vector2D = Vector2D(x.toDouble(), y.toDouble())
 
+fun Vector2.toAocAnswer(): String = "$x,$y"
+
 data class Vector2L(val x: Long = 0L, val y: Long = 0L) {
 
     constructor(x: Number, y: Number) : this(x.toLong(), y.toLong())
