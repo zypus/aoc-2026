@@ -236,6 +236,8 @@ fun posMod(x: Int, y: Int): Int {
 
 class Grid<T>(cells2D: List<List<T>>, val boundaryCondition: GridBoundaryCondition = GridBoundaryCondition.EDGE): Collection<T> {
 
+    constructor(cells: List<T>, width: Int, boundaryCondition: GridBoundaryCondition = GridBoundaryCondition.EDGE): this(cells.windowed(width, width), boundaryCondition)
+
     val width: Int = cells2D.getOrNull(0)?.size ?: 0
     val height: Int = cells2D.size
 

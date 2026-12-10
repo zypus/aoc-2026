@@ -64,6 +64,19 @@ object TestUtils {
         println()
     }
 
+    fun runAocTestLong(part: Int, examples: Map<String, Long>, solution: (input: List<String>) -> Long?) {
+        examples.forEach { (input, expected) ->
+            val actual = solution(input.lines()) ?: throw IllegalStateException("Not attempted part$part yet")
+            check(actual, expected) {
+                input
+            }
+        }
+        println("==========")
+        println("Part $part:")
+        println(solution(input))
+        println()
+    }
+
     fun runAocTestString(part: Int, examples: Map<String, String>, solution: (input: List<String>) -> String?) {
         examples.forEach { (input, expected) ->
             val actual = solution(input.lines()) ?: throw IllegalStateException("Not attempted part$part yet")
