@@ -8,6 +8,7 @@ import java.lang.Integer.min
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.util.PriorityQueue
+import kotlin.collections.map
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.pow
@@ -264,6 +265,13 @@ class Grid<T>(cells2D: List<List<T>>, val boundaryCondition: GridBoundaryConditi
         return FOURWAY_DIRECTIONS.mapNotNull {
             getOrNull(pos.x + it.x, pos.y + it.y)
         }.filter(isValid)
+    }
+
+    fun getNeighborPositions(pos: Vector2, isValid: (T) -> Boolean = { true }): List<Vector2> {
+        return FOURWAY_DIRECTIONS.filter {
+            val cell = getOrNull(pos.x + it.x, pos.y + it.y) ?: return@filter false
+            isValid(cell)
+        }.map { pos + it }
     }
 
     operator fun get(position: Vector2): T = get(position.x, position.y)
