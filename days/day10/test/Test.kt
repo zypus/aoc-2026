@@ -8,8 +8,8 @@ class Test {
     ), ::part1)
 
     @Test
-    fun part2() = TestUtils.runAocTest(2, mapOf(
-        TestUtils.example to TestUtils.exampleExpectedPart2.readText().trim().toInt()
+    fun part2() = TestUtils.runAocTestLong(2, mapOf(
+        TestUtils.example to TestUtils.exampleExpectedPart2.readText().trim().toLong()
     ), ::part2)
 
 }
