@@ -1,3 +1,5 @@
+import kotlin.collections.forEachIndexed
+
 // https://adventofcode.com/2026/day/9
 
 fun part1(input: List<String>): Long {
@@ -8,8 +10,13 @@ fun part1(input: List<String>): Long {
     return printTime(solved)
 }
 
-fun part2(input: List<String>): Int? {
-    return null
+fun part2(input: List<String>): Long {
+    val grid = parseInput(input)
+    printGrid(grid)
+    val collapsed = fullyCollapse(grid)
+    printGrid(collapsed)
+
+    return printTime(collapsed)
 }
 
 fun collapseGrid(grid: Grid<Cell>): Grid<Cell> {
@@ -48,9 +55,16 @@ fun collapseStep(grid: Grid<Cell>): Pair<Grid<Cell>, Boolean> {
             if (cell.options.size > 1) {
                 val potentialOptions = cell.options.filter { option ->
                     val directions = option.directions
-                    directions.all { dir ->
+                    val possible = directions.all { dir ->
                         grid.getOrNull(pos + dir)?.directions?.contains(-dir) ?: false
                     }
+                    val allowed = listOf(Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT)
+                        .filter { it !in directions }
+                        .all {
+                            val cell = grid.getOrNull(pos + it) as? Cell.CollapsedCell ?: return@all true
+                            !cell.directions.contains(-it)
+                        }
+                    possible && allowed
                 }
                 val enforcedOption = potentialOptions.firstOrNull { option ->
                     option.directions.all { dir ->
@@ -81,6 +95,127 @@ fun collapseStep(grid: Grid<Cell>): Pair<Grid<Cell>, Boolean> {
         }
     }), grid.width)
     return collapsedGrid to collapsed
+}
+
+fun fullyCollapse(grid: Grid<Cell>): Grid<Cell> {
+    var done = false
+    var newGrid = grid
+    while (!done) {
+        val collapsedGrid = collapseGrid(newGrid)
+        val removedGrid = removeImpossibleOptions(collapsedGrid)
+        done = printTime(newGrid) == printTime(removedGrid) || removedGrid.none { it is Cell.AmbiguousCell }
+        newGrid = removedGrid
+    }
+    return newGrid
+}
+
+fun removeImpossibleOptions(grid: Grid<Cell>): Grid<Cell> {
+    val endpointPairs = findNeighbouringEnds(grid)
+    val impossibleDirections = mutableMapOf<Vector2, MutableSet<Vector2>>()
+    val maxTrace = grid.cells.count { it !is Cell.CollapsedCell || it.tile != Tile.Obstruction } + 1
+    loop@ for ((left, right) in endpointPairs) {
+        val proposedGrid = Grid(grid.cellsWithPositions.map { (pos, cell) ->
+            if (left.pos == pos) {
+                val dir = right.pos - left.pos
+                val ambiguousCell = (cell as Cell.AmbiguousCell)
+                val option = ambiguousCell.options.firstOrNull() { it.directions.contains(dir) && it.directions.contains(left.dir) } ?: continue@loop
+                Cell.CollapsedCell(option)
+            } else if (right.pos == pos) {
+                val dir = left.pos - right.pos
+                val ambiguousCell = (cell as Cell.AmbiguousCell)
+                val option = ambiguousCell.options.firstOrNull() { it.directions.contains(dir) && it.directions.contains(right.dir) } ?: continue@loop
+                Cell.CollapsedCell(option)
+            } else {
+                cell
+            }
+        }, grid.width)
+        val trace = trace(left.pos, proposedGrid)
+        if (trace.isClosed && trace.path.size != maxTrace) {
+            impossibleDirections.getOrPut(left.pos) { mutableSetOf() }.add(right.pos - left.pos)
+            impossibleDirections.getOrPut(right.pos) { mutableSetOf() }.add(left.pos - right.pos)
+        }
+    }
+
+    return Grid(grid.cellsWithPositions.map { (pos, cell) ->
+        if (impossibleDirections.containsKey(pos)) {
+            val dirs = impossibleDirections[pos]!!
+            val ambiguousCell = (cell as Cell.AmbiguousCell)
+            val reducedOptions = ambiguousCell.options.filterNot { it.directions.any { d -> d in dirs} }
+            if (reducedOptions.size == 1) {
+                Cell.CollapsedCell(reducedOptions.first())
+            } else {
+                cell.copy(options = reducedOptions)
+            }
+        } else {
+            cell
+        }
+    }, grid.width)
+}
+
+data class Endpoint(val pos: Vector2, val dir: Vector2)
+
+fun findNeighbouringEnds(grid: Grid<Cell>): List<Pair<Endpoint, Endpoint>> {
+    return grid.cellsWithPositions
+        .filter{ (_, cell) -> cell is Cell.AmbiguousCell }
+        .flatMap { (pos, _) ->
+            if (isEndpoint(pos, grid)) {
+                listOf(Vector2.RIGHT, Vector2.DOWN).filter { dir ->
+                    isEndpoint(pos + dir, grid)
+                }.map { dir ->
+                    Endpoint(pos, getEnds(pos, grid).first()) to Endpoint(pos + dir, getEnds(pos + dir, grid).first())
+                }
+            } else {
+                emptyList()
+            }
+        }
+}
+
+fun isEndpoint(pos: Vector2, grid: Grid<Cell>): Boolean {
+    val cell = grid.getOrNull(pos) as? Cell.AmbiguousCell ?: return false
+    return cell.options.any { option ->
+        option.directions.any { dir ->
+            grid[pos + dir] is Cell.CollapsedCell
+        }
+    }
+}
+
+fun getEnds(pos: Vector2, grid: Grid<Cell>): Set<Vector2> {
+    val cell = grid[pos] as? Cell.AmbiguousCell ?: return emptySet()
+    return cell.options.flatMap { option ->
+        option.directions.mapNotNull { dir ->
+            if(grid[pos + dir] is Cell.CollapsedCell) {
+                dir
+            } else {
+                null
+            }
+        }
+    }.toSet()
+}
+
+data class Trace(val path: List<Vector2>) {
+    val isClosed: Boolean = path.isNotEmpty() && path.first() == path.last()
+}
+
+fun trace(start: Vector2, grid: Grid<Cell>): Trace {
+    val startCell = grid[start] as? Cell.CollapsedCell ?: return Trace(emptyList())
+    val path = startCell.tile.directions.fold(emptySet<Vector2>()) { agg, startDir ->
+        var currentDir = startDir
+        val path = mutableListOf(start)
+        var current = start + currentDir
+        while (current != start) {
+            when (val cell = grid[current]) {
+                is Cell.CollapsedCell -> {
+                    path.add(current)
+                    currentDir = cell.tile.directions.first { it != -currentDir }
+                    current += currentDir
+                }
+                else -> return@fold agg + path.toSet()
+            }
+        }
+        return Trace(path + current)
+    }
+
+    return Trace(path.toList())
 }
 
 enum class Shape(val directions: Set<Vector2>, val printTime: Int) {
@@ -151,15 +286,43 @@ fun parseInput(input: List<String>): Grid<Cell> {
     })
 }
 
-fun printGrid(grid: Grid<Cell>) {
-    grid.forEachRow { row ->
-        row.forEach { cell ->
-            when (cell) {
-                is Cell.CollapsedCell -> print(tileToString(cell.tile))
-                is Cell.AmbiguousCell -> print('•') // print(cell.options.size.toString())
+fun printGrid(grid: Grid<Cell>, highlight: Set<Vector2> = emptySet(), showOptions: Boolean = false) {
+    grid.forEachRowIndexed { y, row ->
+        row.forEachIndexed { x, cell ->
+            val rep = when (cell) {
+                is Cell.CollapsedCell -> tileToString(cell.tile)
+                is Cell.AmbiguousCell -> if (showOptions) cell.options.size.toString() else "•"
             }
+            if (highlight.contains(Vector2(x, y))) print(rep.red())
+            else print(rep)
         }
         println()
+    }
+    println()
+}
+
+fun printGridOptions(grid: Grid<Cell>) {
+    val gridString = List(grid.height * 3) {
+        MutableList(grid.width * 3) { ' ' }
+    }
+    grid.forEachRowIndexed { y, row ->
+        row.forEachIndexed { x, cell ->
+            val rep = when (cell) {
+                is Cell.CollapsedCell -> tileToBigString(cell.tile).lines().forEachIndexed { i, line ->
+                    gridString[y * 3 + i][x * 3] = line[0]
+                    gridString[y * 3 + i][x * 3 + 1] = line[1]
+                    gridString[y * 3 + i][x * 3 + 2] = line[2]
+                }
+                is Cell.AmbiguousCell -> cell.options.forEachIndexed { index, pipe ->
+                    val xx = index % 3
+                    val yy = index / 3
+                    gridString[y * 3 + yy][x * 3 + xx] = tileToString(pipe)[0]
+                }
+            }
+        }
+    }
+    gridString.forEach { line ->
+        println(line.joinToString(""))
     }
     println()
 }
@@ -174,6 +337,24 @@ fun tileToString(tile: Tile): String {
             Shape.RIGHT_DOWN -> "┏"
             Shape.DOWN_LEFT -> "┓"
             Shape.LEFT_TOP -> "┛"
+        }
+    }
+}
+
+fun tileToBigString(tile: Tile): String {
+    return when (tile) {
+        is Tile.Obstruction -> """
+            OOO
+            OOO
+            OOO
+        """.trimIndent()
+        is Tile.Pipe -> when (tile.shape) {
+            Shape.VERTICAL -> " # \n # \n # "
+            Shape.HORIZONTAL -> "   \n###\n   "
+            Shape.TOP_RIGHT -> " # \n ##\n   "
+            Shape.RIGHT_DOWN -> "   \n ##\n # "
+            Shape.DOWN_LEFT -> "   \n## \n # "
+            Shape.LEFT_TOP -> " # \n## \n   "
         }
     }
 }

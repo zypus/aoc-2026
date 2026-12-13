@@ -247,6 +247,8 @@ class Grid<T>(cells2D: List<List<T>>, val boundaryCondition: GridBoundaryConditi
         GridBoundaryCondition.WRAP -> cells[posMod(y, height) * width + posMod(x, width)]
     }
 
+    val cellsWithPositions: List<Pair<Vector2, T>> get() = cells.mapIndexed { index, cell -> Vector2(index % width, index / width) to cell }
+
     val rows: List<List<T>> get() = cells.windowed(width, width)
 
     fun isInBounds(x: Int, y: Int): Boolean = x in 0..<width && y in 0..<height
