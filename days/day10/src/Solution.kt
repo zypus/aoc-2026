@@ -58,7 +58,7 @@ fun part2(input: List<String>): Long {
                     }
                 },
                 heuristic = {
-                    1
+                    0
                 }
             )
             path!!.windowed(2, 1, partialWindows = false).map { (a, b) ->
@@ -75,7 +75,7 @@ fun part2(input: List<String>): Long {
             neighbourhood = { (positions, remainingMoves) ->
                 val moves = listOf(Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN)
                     .filter { move ->
-                        positions.any { region.getOrNull(it + move) != Tile.CRYSTAL }
+                        positions.any { pos -> region.getOrNull(pos + move) != Tile.CRYSTAL }
                     }
                 moves.map { move ->
                     val newPositionsAndMoves = positions.zip(remainingMoves).map { (pos, remaining) ->

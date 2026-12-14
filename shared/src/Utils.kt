@@ -3,7 +3,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
-import mapParallel
 import java.lang.Integer.min
 import java.math.BigInteger
 import java.security.MessageDigest
@@ -346,37 +345,47 @@ fun eightWayNeighbourhood(pos: Vector2): List<Vector2> {
     return EIGHTWAY_DIRECTIONS.map { pos + it }
 }
 
-fun <L> aStar(
+fun <L: Any> aStar(
     start: L,
     isGoal: (L) -> Boolean,
     cost: (from: L, to: L) -> Int,
-    neighbourhood: (pos: L) -> List<L>,
+    neighbourhood: (pos: L) -> Iterable<L>,
     heuristic: (pos: L) -> Int
 ): List<L>? {
+    data class Entry<L>(
+        val node: L,
+        val g: Int,
+        val f: Int
+    )
+
     val cameFrom = mutableMapOf<L, L>()
     val gScore = mutableMapOf<L, Int>().withDefault { Int.MAX_VALUE }
-    val fScore = mutableMapOf<L, Int>().withDefault { Int.MAX_VALUE }
-    val openSet = PriorityQueue<L> {
-            a, b -> fScore.getValue(a).compareTo(fScore.getValue(b))
-    }
+    val openSet = PriorityQueue<Entry<L>>(compareBy { it.f })
+
     gScore[start] = 0
-    fScore[start] = heuristic(start)
-    openSet.add(start)
+    openSet.add(Entry(start, 0, heuristic(start)))
 
     while (openSet.isNotEmpty()) {
-        val current = openSet.remove()
+        val (current, g) = openSet.remove()
+
+        if (g != gScore[current]) continue
+
         if (isGoal(current)) {
             return reconstructPath(cameFrom, current)
         }
-        neighbourhood(current).forEach { neighbour ->
-            val tentativeGScore = gScore.getValue(current) + cost(current, neighbour)
-            if (tentativeGScore < gScore.getValue(neighbour)) {
+
+        for (neighbour in neighbourhood(current)) {
+            val edgeCost = cost(current, neighbour)
+            require(edgeCost >= 0)
+
+            val tentativeG = g + edgeCost
+            val previousG = gScore[neighbour]
+
+            if (previousG == null || tentativeG < previousG) {
                 cameFrom[neighbour] = current
-                gScore[neighbour] = tentativeGScore
-                fScore[neighbour] = tentativeGScore + heuristic(neighbour)
-                if (neighbour !in openSet) {
-                    openSet.add(neighbour)
-                }
+                gScore[neighbour] = tentativeG
+
+                openSet.add(Entry(neighbour, tentativeG, tentativeG + heuristic(neighbour)))
             }
         }
     }
